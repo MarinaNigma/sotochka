@@ -1,0 +1,3 @@
+# Public trust-based API: the database itself remains closed to browser roles.
+[functions.workouts]
+verify_jwt = false

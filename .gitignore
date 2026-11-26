@@ -5,3 +5,6 @@ backups/
 *.sqlite*
 *.db
 node_modules/
+*.sql.dump
+*.dump
+.DS_Store
