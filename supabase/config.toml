@@ -1,3 +1,4 @@
-# Public trust-based API: the database itself remains closed to browser roles.
+# The function verifies sessions with Supabase Auth and requires membership.
+# The login endpoint must be reachable before a user has a JWT.
 [functions.workouts]
 verify_jwt = false

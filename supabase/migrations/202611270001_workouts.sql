@@ -48,3 +48,12 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function public.sotochka_today() from public,anon,authenticated;
 grant execute on function public.sotochka_today() to service_role;
+
+-- Membership is controlled by the owner, never by editable user_metadata.
+create table if not exists public.sotochka_members (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ participant_id text not null unique check (participant_id in ('person1','person2','person3'))
+);
+alter table public.sotochka_members enable row level security;
+revoke all on public.sotochka_members from anon, authenticated;
+grant select on public.sotochka_members to service_role;

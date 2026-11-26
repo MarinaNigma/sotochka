@@ -5,3 +5,6 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
 
 .demo-banner{background:#191919;color:#fff9f0;padding:12px 20px;display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:12px;line-height:1.5}.demo-banner b{color:#c8ff3d}.name-row h3{font-size:21px}h1{overflow-wrap:normal}@media(max-width:560px){.demo-banner{gap:3px;text-align:center}.demo-banner>*{width:100%}.name-row h3{font-size:18px}}
+/* Keep the decorative hero inside the phone viewport; history scrolls within its box. */
+@media(max-width:560px){.hero-art{width:80%}.table-scroll{max-width:100%}.history details{min-width:0}}
+.hero{overflow:clip}

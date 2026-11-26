@@ -1,5 +1,6 @@
 import {API_URL} from './config.js';
 import {createApi} from './client-api.js';
+import {createSession} from './auth-session.js';
 const $=s=>document.querySelector(s);
 const people=[{id:'person1',name:'Участница 1',city:''},{id:'person2',name:'Участница 2',city:''},{id:'person3',name:'Участница 3',city:''}];
 const activities=['йога','стрейчинг','пилатес','бег','велосипед','бассейн','силовая/зал','табата','степ','другое'];
@@ -12,17 +13,32 @@ const word=(n,forms)=>forms[n%100>=11&&n%100<=14?2:n%10===1?0:n%10>=2&&n%10<=4?1
 const training=n=>`${n} ${word(n,['тренировка','тренировки','тренировок'])}`;
 const weeks=n=>`${n} ${word(n,['неделя','недели','недель'])}`;
 const money=n=>n.toLocaleString('ru-RU')+' ₽';
-let profile=null;try{profile=localStorage.getItem('sotochka-profile');}catch{}
-if(!people.some(p=>p.id===profile))profile=null;
+let profile=null;
 let state,loadVersion=0,selectedYear,editing=null,deleting=null,requestKey=null,busy=false,toastTimer;
-const api=createApi(API_URL);
+const session=createSession(API_URL);
+const api=createApi(API_URL,fetch,()=>session.token(),lock);
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,5000);}
-function renderProfile(){$('#profile-name').textContent=people.find(p=>p.id===profile)?.name||'';$('#switch').textContent=profile?'Сменить участницу':'Выбрать участницу';}
-function choose(){if(!$('#choose-dialog').open)$('#choose-dialog').showModal();}
-$('#choose-options').innerHTML=people.map(p=>`<button class="choose-btn" data-profile="${p.id}">${avatar(p.id,'')} ${p.name}<span>↗</span></button>`).join('');
-$('#choose-options').addEventListener('click',e=>{const button=e.target.closest('[data-profile]');if(!button)return;profile=button.dataset.profile;try{localStorage.setItem('sotochka-profile',profile);}catch{}$('#choose-dialog').close();renderProfile();if(state)renderCurrent();});
-$('#choose-dialog').addEventListener('cancel',e=>{if(!profile)e.preventDefault();});
-$('#switch').onclick=choose;
+function renderProfile(){$('#profile-name').textContent=people.find(p=>p.id===profile)?.name||'';$('#switch').textContent='Выйти';$('#switch').hidden=!profile;}
+function lock(){
+ ++loadVersion;profile=null;state=null;session.clear();renderProfile();
+ $('#cards').replaceChildren();$('#feed').replaceChildren();$('#ranking').replaceChildren();$('#fines').replaceChildren();$('#weeks').replaceChildren();$('#year-totals').replaceChildren();$('#archive-feed').replaceChildren();$('#leader').textContent='';$('#motivation').replaceChildren();
+ $('#workout-dialog').close();$('#delete-dialog').close();
+ document.querySelector('main').hidden=true;document.querySelector('footer').hidden=true;
+ if(!$('#login-dialog').open)$('#login-dialog').showModal();
+}
+$('#login-dialog').addEventListener('cancel',e=>e.preventDefault());
+$('#login-form').onsubmit=async event=>{
+ event.preventDefault();const button=$('#login-submit');if(button.disabled)return;
+ button.disabled=true;button.textContent='Входим…';$('#login-error').hidden=true;
+ try{
+  profile=await session.login($('#login-email').value.trim(),$('#login-password').value);
+  $('#login-password').value='';renderProfile();
+  if(!await load())throw Error('Не удалось загрузить дневник. Попробуй войти снова.');
+  $('#login-dialog').close();document.querySelector('main').hidden=false;document.querySelector('footer').hidden=false;
+ }catch(error){lock();$('#login-error').textContent=error.message;$('#login-error').hidden=false;}
+ finally{button.disabled=false;button.textContent='Войти ↗';}
+};
+$('#switch').onclick=async()=>{if(busy)return;try{await session.logout();}catch{toast('Сеть недоступна. Вход на этом устройстве закрыт.');}finally{lock();}};
 $('#activity').insertAdjacentHTML('beforeend',activities.map(x=>`<option>${x}</option>`).join(''));
 $('#activity').onchange=()=>{const custom=$('#activity').value==='другое';$('#custom-wrap').hidden=!custom;$('#custom').required=custom;};
 function renderCurrent(){
@@ -51,9 +67,9 @@ function renderYear(){
  $('#history-empty').textContent=chosen.some(w=>w.closed)?'Нажми на неделю, чтобы посмотреть записи. Архив — только для просмотра.':'История появится после первой недели. Текущая неделя показана предварительно.';
  $('#archive-feed').replaceChildren();
 }
-async function load(){const version=++loadVersion;try{const fresh=await api('/api/state');if(version!==loadVersion)return false;state=fresh;$('#connection').hidden=true;if(!selectedYear||!state.years.includes(Number(selectedYear)))selectedYear=state.year;$('#year').innerHTML=state.years.map(y=>`<option ${y===Number(selectedYear)?'selected':''}>${y}</option>`).join('');renderCurrent();renderYear();return true;}catch{if(version!==loadVersion)return false;$('#connection').hidden=false;$('#connection').innerHTML='Не удалось загрузить данные. Проверь соединение. <button class="retry" id="retry">Повторить</button>';$('#retry').onclick=load;return false;}}
+async function load(){const version=++loadVersion;try{const fresh=await api('/api/state');if(version!==loadVersion)return false;state=fresh;profile=fresh.profile;renderProfile();$('#connection').hidden=true;if(!selectedYear||!state.years.includes(Number(selectedYear)))selectedYear=state.year;$('#year').innerHTML=state.years.map(y=>`<option ${y===Number(selectedYear)?'selected':''}>${y}</option>`).join('');renderCurrent();renderYear();return true;}catch{if(version!==loadVersion)return false;$('#connection').hidden=false;$('#connection').innerHTML='Не удалось загрузить данные. Проверь соединение. <button class="retry" id="retry">Повторить</button>';$('#retry').onclick=load;return false;}}
 $('#year').onchange=()=>{selectedYear=Number($('#year').value);renderYear();};
-function openForm(id=null){if(!state){toast('Сначала загрузим данные. Попробуй ещё раз.');return;}if(!profile){choose();return;}editing=id;requestKey=crypto.randomUUID();$('#workout-form').reset();$('#custom-wrap').hidden=true;$('#custom').required=false;$('#form-error').hidden=true;$('#form-profile').textContent=people.find(p=>p.id===profile).name;$('#form-title').textContent=id?'Исправим запись':'Ещё одна в копилку!';$('#date').min=state.current;$('#date').max=state.today;$('#date').value=state.today;if(id){const x=state.workouts.find(x=>x.id===id);$('#activity').value=x.activity_type;$('#custom').value=x.custom_activity;$('#date').value=x.activity_date;$('#comment').value=x.comment;$('#activity').onchange();}$('#save').disabled=false;$('#save').textContent='В зачёт! ↗';$('#workout-dialog').showModal();}
+function openForm(id=null){if(!state){toast('Сначала загрузим данные. Попробуй ещё раз.');return;}if(!profile){lock();return;}editing=id;requestKey=crypto.randomUUID();$('#workout-form').reset();$('#custom-wrap').hidden=true;$('#custom').required=false;$('#form-error').hidden=true;$('#form-profile').textContent=people.find(p=>p.id===profile).name;$('#form-title').textContent=id?'Исправим запись':'Ещё одна в копилку!';$('#date').min=state.current;$('#date').max=state.today;$('#date').value=state.today;if(id){const x=state.workouts.find(x=>x.id===id);$('#activity').value=x.activity_type;$('#custom').value=x.custom_activity;$('#date').value=x.activity_date;$('#comment').value=x.comment;$('#activity').onchange();}$('#save').disabled=false;$('#save').textContent='В зачёт! ↗';$('#workout-dialog').showModal();}
 $('#close-form').onclick=()=>{if(!busy)$('#workout-dialog').close();};
 $('#workout-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 document.addEventListener('click',e=>{const add=e.target.closest('[data-add]'),edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]'),week=e.target.closest('[data-week]');if(add)openForm();if(edit)openForm(edit.dataset.edit);if(del){deleting=del.dataset.delete;$('#delete-error').hidden=true;$('#delete-dialog').showModal();}if(week){const w=state.weeks.find(w=>w.start===week.dataset.week);$('#archive-feed').innerHTML=`<h3 class="archive-title">${range(w)} · просмотр</h3>${w.closed&&w.people.some(p=>p.fine)?'<p class="small">На этой неделе помогла доброму делу. Следующая — новый старт.</p>':''}`+feedHTML(w.start,false);}});
@@ -61,7 +77,7 @@ $('#workout-form').onsubmit=async e=>{e.preventDefault();if(busy||!API_URL)retur
 $('#keep').onclick=()=>$('#delete-dialog').close();
 $('#delete-dialog').addEventListener('cancel',e=>{if($('#delete').disabled)e.preventDefault();});
 $('#delete').onclick=async()=>{$('#delete').disabled=true;$('#keep').disabled=true;try{await api('/api/workouts/'+deleting,'DELETE',{participant_id:profile});$('#delete-dialog').close();toast('Тренировка удалена');await load();}catch{$('#delete-error').textContent='Не удалось удалить. Попробуй ещё раз.';$('#delete-error').hidden=false;}finally{$('#delete').disabled=false;$('#keep').disabled=false;}};
-renderProfile();if(!profile)choose();load();
+lock();
 // Refresh server time on return to the page, including after a week boundary.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load();});
-setInterval(()=>{if(!document.hidden&&!busy&&!$('#workout-dialog').open)load();},60000);
+document.addEventListener('visibilitychange',()=>{if(profile&&!document.hidden&&!busy)load();});
+setInterval(()=>{if(profile&&!document.hidden&&!busy&&!$('#workout-dialog').open)load();},60000);
