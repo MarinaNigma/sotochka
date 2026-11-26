@@ -1,4 +1,4 @@
-export const participants = [{id:'person1',name:'Участница 1'},{id:'person2',name:'Участница 2'},{id:'person3',name:'Участница 3'}];
+export const participants = [{id:'person1',name:'Марина'},{id:'person2',name:'Женя'},{id:'person3',name:'Алёна'}];
 export const activities = ['йога','стрейчинг','пилатес','бег','велосипед','бассейн','силовая/зал','табата','степ','другое'];
 export const START='2026-11-09';
 export const addDays=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);

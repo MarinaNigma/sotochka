@@ -2,7 +2,7 @@ import {API_URL} from './config.js';
 import {createApi} from './client-api.js';
 import {createSession} from './auth-session.js';
 const $=s=>document.querySelector(s);
-const people=[{id:'person1',name:'Участница 1',city:''},{id:'person2',name:'Участница 2',city:''},{id:'person3',name:'Участница 3',city:''}];
+const people=[{id:'person1',name:'Марина',city:''},{id:'person2',name:'Женя',city:''},{id:'person3',name:'Алёна',city:''}];
 const activities=['йога','стрейчинг','пилатес','бег','велосипед','бассейн','силовая/зал','табата','степ','другое'];
 const phrases={person1:'Коврик расстелен. Мечтам тоже нужна разминка.',person2:'Гантельки сами себя не поднимут. Хотя при тебе уже пытаются.',person3:'Беговая дорожка или парк? Главное — в своём темпе.'};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
